@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Conversión GKBA → WGS84</title>
+
+<style>
+body{
+    font-family:Arial,Helvetica,sans-serif;
+    background:#f4f4f4;
+    margin:30px;
+}
+textarea{
+    width:100%;
+    height:300px;
+    font-family:Consolas;
+}
+button{
+    padding:10px 20px;
+    margin:10px 5px;
+    cursor:pointer;
+}
+table{
+    border-collapse:collapse;
+    width:100%;
+    margin-top:20px;
+    background:white;
+}
+th,td{
+    border:1px solid #ccc;
+    padding:6px;
+    text-align:center;
+}
+th{
+    background:#1976d2;
+    color:white;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Conversión de Coordenadas GCABA a WGS84</h2>
+
+<textarea id="input" placeholder="Pegá acá los POINT(x y)..."></textarea>
+<br>
+
+<button onclick="convertir()">Convertir</button>
+<button onclick="descargarCSV()">Descargar CSV</button>
+
+<table id="tabla">
+<thead>
+<tr>
+<th>POINT</th>
+<th>Longitud</th>
+<th>Latitud</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<script>
+
+let resultados=[];
+
+async function convertir(){
+
+    resultados=[];
+
+    const tbody=document.querySelector("#tabla tbody");
+    tbody.innerHTML="";
+
+    const lineas=document.getElementById("input").value
+    .split("\n")
+    .map(x=>x.trim())
+    .filter(x=>x!="");
+
+    for(const linea of lineas){
+
+        const m=linea.match(/POINT\(([-0-9.]+)\s+([-0-9.]+)\)/i);
+
+        if(!m) continue;
+
+        const x=m[1];
+        const y=m[2];
+
+        try{
+
+            const url=`https://ws.usig.buenosaires.gob.ar/rest/convertir_coordenadas/?x=${x}&y=${y}&output=lonlat`;
+
+            const r=await fetch(url);
+
+            const json=await r.json();
+
+            const lon=json.resultado.x;
+            const lat=json.resultado.y;
+
+            resultados.push({
+                point:linea,
+                lon,
+                lat
+            });
+
+            tbody.innerHTML+=`
+            <tr>
+            <td>${linea}</td>
+            <td>${lon}</td>
+            <td>${lat}</td>
+            </tr>`;
+
+        }catch(e){
+
+            resultados.push({
+                point:linea,
+                lon:"ERROR",
+                lat:"ERROR"
+            });
+
+        }
+
+    }
+
+}
+
+function descargarCSV(){
+
+    let csv="POINT,Longitud,Latitud\n";
+
+    resultados.forEach(r=>{
+
+        csv+=`"${r.point}",${r.lon},${r.lat}\n`;
+
+    });
+
+    const blob=new Blob([csv],{type:"text/csv"});
+
+    const a=document.createElement("a");
+
+    a.href=URL.createObjectURL(blob);
+
+    a.download="coordenadas_wgs84.csv";
+
+    a.click();
+
+}
+
+</script>
+
+</body>
+</html>
